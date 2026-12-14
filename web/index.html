@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spotify Distributed Real-Time Streaming Platform — Live Dashboard</title>
+  <style>
+    :root { --bg:#0b1120; --card:#111827; --border:#1f2937; --green:#1db954; --cyan:#38bdf8; --purple:#a855f7; --red:#ef4444; --text:#f8fafc; --muted:#94a3b8; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 18px 24px; }
+    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 18px; flex-wrap: wrap; gap: 12px; }
+    h1 { margin: 0; font-size: 1.35rem; display: flex; align-items: center; gap: 10px; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); display: inline-block; }
+    .sub { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+    .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .col-4 { grid-column: span 4; } .col-6 { grid-column: span 6; } .col-8 { grid-column: span 8; } .col-12 { grid-column: span 12; }
+    @media (max-width: 1024px) { .col-4, .col-6, .col-8 { grid-column: span 12; } }
+    h2 { margin: 0 0 12px; font-size: 1rem; color: #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+    .kpi-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 18px; }
+    @media (max-width: 900px) { .kpi-row { grid-template-columns: repeat(2, 1fr); } }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .kpi .lbl { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; }
+    .kpi .val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; color: var(--green); }
+    button { background: #1e293b; color: var(--text); border: 1px solid #334155; padding: 6px 12px; border-radius: 7px; cursor: pointer; font-size: 0.82rem; font-weight: 600; transition: 0.15s; }
+    button:hover { background: #334155; }
+    button.primary { background: var(--green); color: #052e16; border-color: var(--green); }
+    button.primary:hover { filter: brightness(1.1); }
+    button.danger { background: #450a0a; color: #fca5a5; border-color: #7f1d1d; }
+    .track { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 0.88rem; }
+    .track:last-child { border-bottom: none; }
+    .badge { font-size: 0.72rem; padding: 2px 8px; border-radius: 99px; background: #1e293b; color: var(--cyan); }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; margin: 4px; font-size: 0.8rem; cursor: pointer; border: 1px solid var(--border); }
+    .pill.up { background: rgba(29, 185, 84, 0.14); border-color: rgba(29, 185, 84, 0.45); color: #86efac; }
+    .pill.down { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+    .part-bars { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; align-items: end; height: 90px; padding-top: 10px; }
+    .part-col { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+    .bar { width: 100%; background: linear-gradient(180deg, var(--cyan), #0284c7); border-radius: 5px 5px 0 0; min-height: 4px; transition: height 0.25s; }
+    .log { font-family: Consolas, monospace; font-size: 0.76rem; max-height: 195px; overflow-y: auto; background: #020617; padding: 10px; border-radius: 8px; border: 1px solid var(--border); }
+    .log div { padding: 3px 0; border-bottom: 1px dashed #1e293b; }
+    .toast { background: #0f172a; border-left: 4px solid var(--green); padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 0.85rem; }
+    pre { background: #020617; padding: 10px; border-radius: 8px; font-size: 0.75rem; overflow-x: auto; color: #a5f3fc; margin: 8px 0 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1><span class="dot"></span> Spotify Distributed Real-Time Data Processing — Live System</h1>
+      <div class="sub">API Gateway • Consistent-Hash Replicated Storage • 8-Partition Kafka/Event Hubs • Spark-Style Real-Time Stream Processor • AES-256-GCM & GDPR</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="primary" onclick="runLoadBurst()">⚡ Run 150-Req Load Burst</button>
+      <button onclick="scalePods(1)">+ Scale Pod Up</button>
+      <button onclick="scalePods(-1)">- Scale Pod Down</button>
+      <button onclick="gdprExport()">📄 GDPR Export</button>
+      <button class="danger" onclick="gdprErase()">🗑 GDPR Erase</button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast">Initializing secure JWT session...</div>
+
+  <div class="kpi-row">
+    <div class="kpi"><div class="lbl">Total Requests</div><div class="val" id="k-req">0</div></div>
+    <div class="kpi"><div class="lbl">p95 Latency</div><div class="val" id="k-lat" style="color:var(--cyan)">0 ms</div></div>
+    <div class="kpi"><div class="lbl">Pod Failovers</div><div class="val" id="k-pfail" style="color:var(--purple)">0</div></div>
+    <div class="kpi"><div class="lbl">Storage Failovers</div><div class="val" id="k-sfail" style="color:#f59e0b">0</div></div>
+    <div class="kpi"><div class="lbl">Redis Cache Hits</div><div class="val" id="k-cache">0</div></div>
+    <div class="kpi"><div class="lbl">Data Lake Batches</div><div class="val" id="k-lake" style="color:var(--cyan)">0</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="card col-6">
+      <h2>🎵 Distributed Audio Streaming Catalog <span class="badge" id="user-badge">Signing in...</span></h2>
+      <div id="catalog"></div>
+    </div>
+
+    <div class="card col-6">
+      <h2>✨ Real-Time Personalized Recommendations <button onclick="loadRecs()">Refresh Recs</button></h2>
+      <div class="sub" id="rec-source" style="margin-bottom:8px;">Source: waiting for playback events...</div>
+      <div id="recs"></div>
+      <h2 style="margin-top:16px;">🔥 Live Sliding-Window Trending</h2>
+      <div id="trending"></div>
+    </div>
+
+    <div class="card col-6">
+      <h2>☸️ Kubernetes Pods & Chaos Fault Injection <span class="sub">Click any pod/node to crash or recover</span></h2>
+      <div class="sub" style="margin-bottom:6px;">Stateless Streaming Replicas (Round-Robin + Auto-Failover):</div>
+      <div id="pods"></div>
+      <div class="sub" style="margin:12px 0 6px;">Consistent-Hash Storage Nodes (Replication Factor = 2):</div>
+      <div id="storage"></div>
+      <div id="gdpr-box"></div>
+    </div>
+
+    <div class="card col-6">
+      <h2>📡 Kafka / Event Hubs Partitions (Keyed by pseudonym_id)</h2>
+      <div class="part-bars" id="parts"></div>
+      <h2 style="margin-top:14px;">Live Pseudonymized Event Stream (Zero Raw PII)</h2>
+      <div class="log" id="event-log"></div>
+    </div>
+  </div>
+
+  <script>
+    let TOKEN = "";
+    function showToast(msg, isErr = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.borderLeftColor = isErr ? "#ef4444" : "#1db954";
+    }
+
+    async function api(path, opts = {}) {
+      const headers = { "Content-Type": "application/json", ...(opts.headers || {}) };
+      if (TOKEN) headers["Authorization"] = "Bearer " + TOKEN;
+      const res = await fetch(path, { ...opts, headers });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Request failed");
+      return data;
+    }
+
+    async function login() {
+      const data = await api("/api/login", { method: "POST", body: JSON.stringify({ username: "alex_listener" }) });
+      TOKEN = data.token;
+      document.getElementById("user-badge").textContent = `${data.username} → ${data.pseudonym_id}`;
+      showToast(`Authenticated via HS256 JWT • Encrypted PII: ${data.encrypted_email_sample}`);
+    }
+
+    async function streamTrack(track_id, action) {
+      try {
+        const r = await api("/api/stream", { method: "POST", body: JSON.stringify({ track_id, action, region: "us-east" }) });
+        const fo = r.storageFailover ? " [STORAGE FAILOVER!]" : "";
+        showToast(`Streamed "${r.track}" (${action}) via ${r.pod} from ${r.storageNode}${fo} → Kafka P${r.partition}@${r.offset} (${r.latencyMs} ms)`);
+        await refresh();
+        await loadRecs();
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    async function loadRecs() {
+      try {
+        const r = await api("/api/recommendations");
+        document.getElementById("rec-source").textContent = `Served from: ${r.source}`;
+        document.getElementById("recs").innerHTML = r.items.map(t => `
+          <div class="track">
+            <div><strong>${t.title}</strong> <span class="sub">by ${t.artist} • ${t.genre}</span></div>
+            <span class="badge">${t.reason} (${t.score})</span>
+          </div>`).join("");
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    async function togglePod(id) {
+      await api("/api/chaos/pod", { method: "POST", body: JSON.stringify({ id }) });
+      showToast(`Toggled health of ${id} — click Play to watch automatic gateway failover!`);
+      await refresh();
+    }
+
+    async function toggleStorage(id) {
+      await api("/api/chaos/storage", { method: "POST", body: JSON.stringify({ id }) });
+      showToast(`Toggled health of storage ${id} — click Play to watch RF=2 replica failover!`);
+      await refresh();
+    }
+
+    async function scalePods(delta) {
+      await api("/api/scale", { method: "POST", body: JSON.stringify({ delta }) });
+      showToast(delta > 0 ? "HPA Scaled UP: Added new stateless streaming replica!" : "HPA Scaled DOWN: Removed replica.");
+      await refresh();
+    }
+
+    async function runLoadBurst() {
+      try {
+        const r = await api("/api/load-burst", { method: "POST" });
+        showToast(`⚡ Load Burst Complete: ${r.requests} requests in ${r.elapsedMs} ms (~${r.throughputRps} req/s)!`);
+        await refresh();
+        await loadRecs();
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    async function gdprExport() {
+      try {
+        const r = await api("/api/gdpr/export");
+        document.getElementById("gdpr-box").innerHTML = `<pre>${JSON.stringify(r, null, 2)}</pre>`;
+        showToast("GDPR Article 15 Export decrypted & generated.");
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    async function gdprErase() {
+      try {
+        const r = await api("/api/gdpr/erase", { method: "DELETE" });
+        document.getElementById("gdpr-box").innerHTML = `<pre>${JSON.stringify(r, null, 2)}</pre>`;
+        showToast("GDPR Article 17 Erasure complete! Active JWT revoked — click Play to verify 401 block.", true);
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    async function refresh() {
+      const s = await api("/api/state");
+      document.getElementById("k-req").textContent = s.metrics.totalRequests;
+      document.getElementById("k-lat").textContent = `${s.metrics.p95_ms} ms`;
+      document.getElementById("k-pfail").textContent = s.metrics.failoverRoutes;
+      document.getElementById("k-sfail").textContent = s.metrics.storageFailovers;
+      document.getElementById("k-cache").textContent = `${s.metrics.cacheHits} / ${s.metrics.cacheHits + s.metrics.cacheMisses}`;
+      document.getElementById("k-lake").textContent = s.metrics.datalakeBatches;
+
+      document.getElementById("catalog").innerHTML = s.catalog.map(t => `
+        <div class="track">
+          <div><strong>${t.title}</strong> <span class="sub">${t.artist} • ${t.genre} • ${t.bpm} BPM</span></div>
+          <div style="display:flex; gap:6px;">
+            <button class="primary" onclick="streamTrack('${t.track_id}','play')">▶ Play</button>
+            <button onclick="streamTrack('${t.track_id}','like')">♥ Like</button>
+            <button onclick="streamTrack('${t.track_id}','skip')">⏭ Skip</button>
+          </div>
+        </div>`).join("");
+
+      document.getElementById("trending").innerHTML = s.trending.map((t, i) => `
+        <div class="track"><div>#${i + 1} <strong>${t.title}</strong> <span class="sub">(${t.genre})</span></div><span class="badge">${t.plays} plays</span></div>`).join("");
+
+      document.getElementById("pods").innerHTML = s.pods.map(p => `
+        <span class="pill ${p.healthy ? 'up' : 'down'}" onclick="togglePod('${p.id}')">
+          ${p.healthy ? '🟢' : '🔴'} ${p.id} (${p.requests} req)
+        </span>`).join("");
+
+      document.getElementById("storage").innerHTML = s.storageNodes.map(n => `
+        <span class="pill ${n.healthy ? 'up' : 'down'}" onclick="toggleStorage('${n.id}')">
+          ${n.healthy ? '🟢' : '🔴'} ${n.id} (${n.reads} reads)
+        </span>`).join("");
+
+      const maxP = Math.max(1, ...s.partitions.map(x => x.count));
+      document.getElementById("parts").innerHTML = s.partitions.map(pt => `
+        <div class="part-col">
+          <div style="font-size:0.7rem;color:#94a3b8;">${pt.count}</div>
+          <div class="bar" style="height:${Math.max(8, (pt.count / maxP) * 65)}px"></div>
+          <div style="font-size:0.72rem;color:#cbd5e1;">P${pt.id}</div>
+        </div>`).join("");
+
+      document.getElementById("event-log").innerHTML = s.recentEvents.length
+        ? s.recentEvents.map(e => `<div>[${e.ts}] <strong>${e.pid}</strong> ${e.action.toUpperCase()} "${e.title}" → P${e.partition}@${e.offset} (${e.region})</div>`).join("")
+        : `<div style="color:#64748b;">Click Play or Run Load Burst to watch live pseudonymized events stream in...</div>`;
+    }
+
+    (async () => { await login(); await refresh(); await loadRecs(); })();
+  </script>
+</body>
+</html>
