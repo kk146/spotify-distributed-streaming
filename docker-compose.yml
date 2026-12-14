@@ -1,0 +1,94 @@
+version: "3.9"
+
+services:
+  # Distributed Event Streaming Broker (Apache Kafka in KRaft mode — mirrors Azure Event Hubs)
+  kafka:
+    image: bitnami/kafka:3.7
+    container_name: spotify-kafka
+    environment:
+      - KAFKA_CFG_NODE_ID=0
+      - KAFKA_CFG_PROCESS_ROLES=controller,broker
+      - KAFKA_CFG_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=0@kafka:9093
+      - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      - KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE=true
+      - KAFKA_CFG_NUM_PARTITIONS=8
+    ports:
+      - "9092:9092"
+    networks:
+      - spotify-net
+
+  # Distributed S3/Blob-Compatible Object Storage (mirrors Azure Blob Storage / HDFS)
+  minio:
+    image: minio/minio:RELEASE.2024-05-10T01-41-38Z
+    container_name: spotify-minio
+    command: server /data --console-address ":9001"
+    environment:
+      - MINIO_ROOT_USER=spotifyadmin
+      - MINIO_ROOT_PASSWORD=ChangeMeStrongPass123!
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    networks:
+      - spotify-net
+
+  # Low-Latency Recommendation & Session Cache
+  redis:
+    image: redis:7.2-alpine
+    container_name: spotify-redis
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    networks:
+      - spotify-net
+
+  # Apache Spark Real-Time Stream Processor
+  spark-processor:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.spark
+    container_name: spotify-spark-processor
+    depends_on:
+      - kafka
+      - minio
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - PLAYBACK_TOPIC=playback-events
+      - DATA_LAKE_PATH=/tmp/spotify-datalake/playback_agg
+      - CHECKPOINT_PATH=/tmp/spotify-datalake/checkpoints
+    networks:
+      - spotify-net
+
+  # Horizontally Scalable API Gateway & Streaming Platform
+  api-gateway:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.gateway
+    depends_on:
+      - kafka
+      - minio
+      - redis
+    environment:
+      - SPOTIFY_ENV=docker
+      - SERVICE_HOST=0.0.0.0
+      - GATEWAY_PORT=8080
+      - BROKER_BACKEND=kafka
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - STORAGE_BACKEND=local
+      - STREAMING_REPLICAS=4
+      - JWT_SECRET=${JWT_SECRET:-replace-with-keyvault-secret}
+      - ENCRYPTION_MASTER_KEY=${ENCRYPTION_MASTER_KEY:-replace-with-keyvault-master-key}
+    ports:
+      - "8080:8080"
+    networks:
+      - spotify-net
+
+volumes:
+  minio-data:
+
+networks:
+  spotify-net:
+    driver: bridge

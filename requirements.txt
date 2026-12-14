@@ -1,0 +1,23 @@
+# Core Web & API Framework
+fastapi>=0.111.0
+uvicorn[standard]>=0.30.0
+pydantic>=2.7.0
+httpx>=0.27.0
+
+# Security & Cryptography
+cryptography>=42.0.0
+PyJWT>=2.8.0
+
+# Distributed Messaging & Real-Time Processing
+kafka-python>=2.0.2
+pyspark>=3.5.1
+azure-eventhub>=5.12.0
+
+# Distributed Storage & Caching
+azure-storage-blob>=12.20.0
+minio>=7.2.7
+redis>=5.0.4
+
+# Monitoring & Benchmarking
+prometheus-client>=0.20.0
+pytest>=8.2.0

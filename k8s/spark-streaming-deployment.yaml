@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spotify-spark-processor
+  namespace: spotify-streaming
+  labels:
+    app: spotify-spark-processor
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: spotify-spark-processor
+  template:
+    metadata:
+      labels:
+        app: spotify-spark-processor
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+      containers:
+        - name: spark-streaming
+          image: spotifyacr.azurecr.io/spotify-spark-processor:1.0.0
+          envFrom:
+            - configMapRef:
+                name: spotify-config
+            - secretRef:
+                name: spotify-secrets
+          env:
+            - name: DATA_LAKE_PATH
+              value: "abfss://datalake@spotifydata.dfs.core.windows.net/playback_agg/"
+            - name: CHECKPOINT_PATH
+              value: "abfss://datalake@spotifydata.dfs.core.windows.net/checkpoints/playback/"
+            - name: SPARK_SHUFFLE_PARTITIONS
+              value: "32"
+          resources:
+            requests:
+              cpu: "1000m"
+              memory: "2Gi"
+            limits:
+              cpu: "4000m"
+              memory: "8Gi"

@@ -1,0 +1,27 @@
+# Multi-stage hardened container for the Spotify Distributed API Gateway & Microservices
+FROM python:3.11-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    SPOTIFY_ENV=production \
+    SERVICE_HOST=0.0.0.0 \
+    GATEWAY_PORT=8080
+
+# Non-root user for container security (CIS Kubernetes Benchmark)
+RUN groupadd --gid 10001 spotify && \
+    useradd --uid 10001 --gid spotify --shell /usr/sbin/nologin --create-home spotify
+
+WORKDIR /app
+COPY requirements.txt /app/
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY src/ /app/src/
+RUN chown -R spotify:spotify /app
+
+USER spotify
+EXPOSE 8080
+
+HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')" || exit 1
+
+CMD ["python", "-m", "src.app"]
